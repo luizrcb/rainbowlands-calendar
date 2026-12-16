@@ -1,6 +1,6 @@
 import { rainbowlandsCalendar } from "./rainbowlands.js";
 
-const MODULE_ID = "rainbowlands-calendar";
+const MODULE_ID = "calendaria-sdm";
 const CALENDAR_ID = "rainbowlands";
 
 Hooks.once("init", () => {

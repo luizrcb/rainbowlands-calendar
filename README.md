@@ -29,7 +29,7 @@ You can use one of the following installation methods:
        https://github.com/luizrcb/rainbowlands-calendar/releases/latest/download/module.json
 
 2. Browse the repository's [Releases](https://github.com/luizrcb/rainbowlands-calendar/releases) page, where you can copy any `module.json` link for use in the Install Module dialog.
-3. Download one of the .zip archives from the Releases page and extract it into your Foundry Data folder, under `Data/modules/rainbowlands-calendar`.
+3. Download one of the .zip archives from the Releases page and extract it into your Foundry Data folder, under `Data/modules/calendaria-sdm`.
 
 ## Licenses
 
