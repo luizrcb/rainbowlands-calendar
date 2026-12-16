@@ -1,6 +1,13 @@
 {
   "CALENDARIA.Calendar.rainbowlands.Name": "Terras Arco-Íris (UVG)",
   "CALENDARIA.Calendar.rainbowlands.Description": "Um dos calendários das Terras Arco-Íris para UVG (Pradarias Ultravioletas) e OGA (Our Golden Age)",
+  "CALENDARIA.Calendar.rainbowlands.WeekBadge": "S{week}",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.WeekDelta": "{n}sem",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.DayDelta": "{n}d",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousWeek": "Semana anterior",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.NextWeek": "Próxima semana",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousDay": "Dia anterior",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.NextDay": "Próximo dia",
   "CALENDARIA.Calendar.rainbowlands.Weather.Name": "Terras Arco-Íris",
   "CALENDARIA.Calendar.rainbowlands.Weather.Description": "O clima das Terras Arco-Íris",
   "CALENDARIA.Calendar.rainbowlands.Month.Newfirst": "Primus",

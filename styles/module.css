@@ -1,0 +1,58 @@
+/* Rainbowlands week badges in Calendaria HUD, BigCal and MiniCal */
+.calendaria-sdm-week-badge {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  color: var(--atlas-primary, #6fd6c4);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  user-select: none;
+  cursor: default;
+}
+
+.calendaria-sdm-week-badge.bigcal {
+  top: 0.2rem;
+  right: 0.3rem;
+  min-width: 1.5rem;
+  text-align: center;
+}
+
+.calendaria-sdm-week-badge.minical {
+  top: 0.05rem;
+  left: 0.1rem;
+  font-size: 0.55rem;
+}
+
+.mini-cal.micro .calendaria-sdm-week-badge.minical {
+  top: 0;
+  left: 0.05rem;
+  font-size: 0.44rem;
+}
+
+.calendaria-sdm-week-badge.hud {
+  display: inline-flex;
+  position: static;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.calendaria-hud.compact .calendaria-sdm-week-badge.hud {
+  display: none;
+}
+
+.calendaria-hud .tray .time-btn.calendaria-sdm-quick-jump,
+.mini-cal .minical-time-controls .controls-group .time-btn.calendaria-sdm-quick-jump {
+  box-sizing: border-box;
+  width: auto !important;
+  min-width: 1.625rem;
+  padding: 0 0.3rem !important;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}

@@ -1,3 +1,4 @@
+import { buildAtlasThemes } from "./atlas-themes.js";
 import { rainbowlandsCalendar } from "./rainbowlands.js";
 
 const MODULE_ID = "calendaria-sdm";
@@ -41,6 +42,339 @@ async function syncCustomCalendarOption() {
     console.error("calendaria-sdm | Failed to sync calendar option:", error);
   }
 }
+
+
+/**
+ * Add a compact week badge to a day cell when the active calendar defines weeks.
+ * @param {HTMLElement} cell - Day cell carrying data-year/month/day attributes
+ * @param {object} calendar - Active Calendaria calendar instance
+ * @param {"bigcal"|"minical"} variant - Badge style variant
+ */
+function addWeekBadge(cell, calendar, variant) {
+  if (!cell || cell.querySelector(":scope > .calendaria-sdm-week-badge")) return;
+  const yearZero = calendar.years?.yearZero ?? 0;
+  const year = Number(cell.dataset.year) - yearZero;
+  const month = Number(cell.dataset.month);
+  const dayOfMonth = Number(cell.dataset.day);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(dayOfMonth)) return;
+
+  const week = calendar.getCurrentWeek?.({ year, month, dayOfMonth });
+  if (!week) return;
+
+  const badge = document.createElement("span");
+  badge.className = `calendaria-sdm-week-badge ${variant}`;
+  badge.textContent = game.i18n.format("CALENDARIA.Calendar.rainbowlands.WeekBadge", {
+    week: week.weekNumber,
+  });
+  badge.dataset.tooltip = week.weekName;
+  badge.setAttribute("aria-label", week.weekName);
+  cell.append(badge);
+}
+
+/**
+ * Inject week badges into the BigCal month grid.
+ * @param {HTMLElement} element - BigCal root element
+ * @param {object} calendar - Active calendar
+ */
+function decorateBigCalWeeks(element, calendar) {
+  if (!element?.querySelector(".calendar-grid")) return;
+  const rows = element.querySelectorAll(".calendar-week:not(.intercalary-row)");
+  for (const row of rows) {
+    const firstCell = row.querySelector(".calendar-day[data-year][data-month][data-day]");
+    addWeekBadge(firstCell, calendar, "bigcal");
+  }
+}
+
+/**
+ * Inject week badges into the MiniCal month grid.
+ * @param {HTMLElement} element - MiniCal root element
+ * @param {object} calendar - Active calendar
+ */
+function decorateMiniCalWeeks(element, calendar) {
+  const grid = element?.querySelector(".minical-days");
+  if (!grid) return;
+  const daysInWeek = calendar.daysInWeek || calendar.weekdaysArray?.length || 7;
+  const cells = Array.from(grid.children).filter(
+    (child) => !child.classList.contains("intercalary-row"),
+  );
+  for (let i = 0; i < cells.length; i += daysInWeek) {
+    const firstCell = cells
+      .slice(i, i + daysInWeek)
+      .find((cell) => cell.matches("[data-year][data-month][data-day]"));
+    addWeekBadge(firstCell, calendar, "minical");
+  }
+}
+
+
+/**
+ * Inject the current week badge into the HUD date panel.
+ * @param {HTMLElement} element - HUD root element
+ * @param {object} calendar - Active calendar
+ */
+function decorateHudWeek(element, calendar) {
+  const panel = element?.querySelector(".info-panel");
+  const dateEl = panel?.querySelector(".date");
+  if (!panel || !dateEl) return;
+  panel.querySelector(":scope > .calendaria-sdm-week-badge.hud")?.remove();
+  const week = calendar.getCurrentWeek?.(game.time.components);
+  if (!week) return;
+  const badge = document.createElement("span");
+  badge.className = "calendaria-sdm-week-badge hud";
+  badge.textContent = game.i18n.format("CALENDARIA.Calendar.rainbowlands.WeekBadge", {
+    week: week.weekNumber,
+  });
+  badge.dataset.tooltip = week.weekName;
+  badge.setAttribute("aria-label", week.weekName);
+  panel.append(badge);
+}
+
+
+/**
+ * Put Day and Week first in a Calendaria increment dropdown.
+ * @param {HTMLSelectElement|null} select - Increment select element
+ */
+function prioritizeIncrementOptions(select) {
+  if (!select) return;
+  const priority = ["week", "day", "month", "hour", "minute", "round", "second"];
+  Array.from(select.options)
+    .sort((a, b) => {
+      const ai = priority.indexOf(a.value);
+      const bi = priority.indexOf(b.value);
+      return (ai === -1 ? priority.length : ai) - (bi === -1 ? priority.length : bi);
+    })
+    .forEach((option) => select.append(option));
+}
+
+/**
+ * Create a quick day/week jump button for the HUD or MiniCal tray.
+ * @param {string} label - Visible button text
+ * @param {string} tooltipKey - Localization key for the tooltip
+ * @param {number} days - Number of days to advance (negative reverses)
+ * @param {"week"|"day"} incrementKey - Increment to select for future jumps
+ * @param {HTMLSelectElement|null} select - Increment dropdown to update
+ * @returns {HTMLButtonElement}
+ */
+function createQuickJumpButton(label, tooltipKey, days, incrementKey, select) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "time-btn calendaria-sdm-quick-jump";
+  button.textContent = label;
+  const tooltip = game.i18n.localize(tooltipKey);
+  button.dataset.tooltip = tooltip;
+  button.setAttribute("aria-label", tooltip);
+  button.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (select) {
+      select.value = incrementKey;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await globalThis.CALENDARIA?.api?.advanceTime?.({ day: days });
+  });
+  return button;
+}
+
+/**
+ * Add quick +/- day and +/- week buttons around an existing control group.
+ * @param {HTMLElement} container - Controls container
+ * @param {object} calendar - Active calendar
+ * @param {string} middaySelector - Selector for the midday button
+ * @param {string} sunsetSelector - Selector for the sunset button
+ */
+function injectQuickJumpButtons(container, select, calendar, middaySelector, sunsetSelector) {
+  if (!container) return;
+  container.querySelectorAll(":scope > .calendaria-sdm-quick-jump").forEach((el) => el.remove());
+  const canChange = globalThis.CALENDARIA?.permissions?.canChangeDateTime?.() ?? game.user.isGM;
+  if (!canChange) return;
+
+  const daysInWeek = calendar.daysInWeek || calendar.weekdaysArray?.length || 7;
+  const weekLabel = (n) => game.i18n.format("CALENDARIA.Calendar.rainbowlands.QuickJump.WeekDelta", { n });
+  const dayLabel = (n) => game.i18n.format("CALENDARIA.Calendar.rainbowlands.QuickJump.DayDelta", { n });
+  const prevWeek = createQuickJumpButton(weekLabel("-1"), "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousWeek", -daysInWeek, "week", select);
+  const prevDay = createQuickJumpButton(dayLabel("-1"), "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousDay", -1, "day", select);
+  const nextDay = createQuickJumpButton(dayLabel("+1"), "CALENDARIA.Calendar.rainbowlands.QuickJump.NextDay", 1, "day", select);
+  const nextWeek = createQuickJumpButton(weekLabel("+1"), "CALENDARIA.Calendar.rainbowlands.QuickJump.NextWeek", daysInWeek, "week", select);
+
+  const midday = container.querySelector(middaySelector);
+  if (midday) midday.after(prevWeek, prevDay);
+  else container.prepend(prevWeek, prevDay);
+
+  const sunset = container.querySelector(sunsetSelector);
+  if (sunset) sunset.before(nextDay, nextWeek);
+  else container.append(nextDay, nextWeek);
+}
+
+/**
+ * Add quick day/week controls to the HUD time tray.
+ * @param {HTMLElement} element - HUD root element
+ * @param {object} calendar - Active calendar
+ */
+function decorateHudQuickJumps(element, calendar) {
+  const select = element?.querySelector('.select[data-action="setIncrement"]');
+  prioritizeIncrementOptions(select);
+  injectQuickJumpButtons(
+    element?.querySelector(".tray"),
+    select,
+    calendar,
+    '.time-btn[data-action="toMidday"]',
+    '.time-btn[data-action="toSunset"]',
+  );
+}
+
+/**
+ * Add quick day/week controls to the MiniCal time controls.
+ * @param {HTMLElement} element - MiniCal root element
+ * @param {object} calendar - Active calendar
+ */
+function decorateMiniCalQuickJumps(element, calendar) {
+  const select = element?.querySelector('.increment-select[data-action="increment"]');
+  prioritizeIncrementOptions(select);
+  injectQuickJumpButtons(
+    element?.querySelector(".minical-time-controls .controls-group"),
+    select,
+    calendar,
+    '.time-btn[data-action="toMidday"]',
+    '.time-btn[data-action="toSunset"]',
+  );
+}
+
+/**
+ * Get the active calendar if it is the Rainbowlands calendar.
+ * @returns {object|null}
+ */
+function getActiveRainbowlandsCalendar() {
+  const calendar = globalThis.CALENDARIA?.managers?.CalendarManager?.getActiveCalendar?.();
+  const id = calendar?.metadata?.id ?? calendar?.id;
+  return id === CALENDAR_ID ? calendar : null;
+}
+
+Hooks.on("calendaria.renderCalendar", ({ app, element, displayMode }) => {
+  if (app?.id !== "calendaria-big-cal") return;
+  if (displayMode && displayMode !== "month") return;
+  const calendar = getActiveRainbowlandsCalendar();
+  if (!calendar) return;
+  decorateBigCalWeeks(element, calendar);
+});
+
+Hooks.on("renderApplicationV2", (app, element) => {
+  if (app?.id === "calendaria-mini-cal") {
+    const calendar = getActiveRainbowlandsCalendar();
+    if (!calendar) return;
+    decorateMiniCalWeeks(element, calendar);
+    decorateMiniCalQuickJumps(element, calendar);
+    return;
+  }
+  if (app?.id === "calendaria-hud") {
+    const calendar = getActiveRainbowlandsCalendar();
+    if (!calendar) return;
+    decorateHudWeek(element, calendar);
+    decorateHudQuickJumps(element, calendar);
+  }
+});
+
+
+const ATLAS_MODULE_ID = "3ds-atlas";
+const ATLAS_CUSTOM_THEMES_SETTING = "customThemes";
+const CHROMATYPE_THEME_PREFIX = "custom_wtf_chromatype_";
+
+/**
+ * Register the WTF/Chromatype custom themes with 3DS:ATLAS on this client.
+ * Custom themes are stored per client in ATLAS, so each connected user gets
+ * the same theme keys and the GM can select or force them.
+ */
+async function syncAtlasThemes() {
+  if (!game.modules.get(ATLAS_MODULE_ID)?.active) return;
+  try {
+    const existing = game.settings.get(ATLAS_MODULE_ID, ATLAS_CUSTOM_THEMES_SETTING) || {};
+    const themes = buildAtlasThemes();
+    const merged = { ...existing };
+    let changed = false;
+    for (const [key, theme] of Object.entries(themes)) {
+      const current = existing[key];
+      if (
+        current &&
+        current.name === theme.name &&
+        current.basePreset === theme.basePreset &&
+        foundry.utils.equals(current.colors, theme.colors)
+      ) {
+        continue;
+      }
+      merged[key] = theme;
+      changed = true;
+    }
+    if (!changed) return;
+
+    await game.settings.set(ATLAS_MODULE_ID, ATLAS_CUSTOM_THEMES_SETTING, merged);
+
+    // Re-apply registered module themes so newly synced/forced themes take effect immediately.
+    const atlas = globalThis.ATLAS;
+    const registered = atlas?.getRegisteredModules?.();
+    if (registered) {
+      for (const id of registered.keys()) atlas?.theme?.applyModuleTheme?.(id);
+    }
+  } catch (error) {
+    console.error("calendaria-sdm | Failed to sync 3DS:ATLAS themes:", error);
+  }
+}
+
+
+/**
+ * Resolve the ATLAS theme key matching the current SDM Chromatype accent.
+ * @returns {string|null}
+ */
+function getChromatypeThemeKey() {
+  if (!game.settings.settings.has?.("sdm.chromatype")) return null;
+  const color = game.settings.get("sdm", "chromatype");
+  if (!color) return null;
+  return `${CHROMATYPE_THEME_PREFIX}${String(color).toLowerCase()}`;
+}
+
+/**
+ * Sync Calendaria (and any 3DS module already using a WTF Chromatype theme)
+ * with the user's current SDM Chromatype selection.
+ */
+async function syncChromatypeTheme() {
+  if (!game.modules.get(ATLAS_MODULE_ID)?.active) return;
+  const key = getChromatypeThemeKey();
+  const atlas = globalThis.ATLAS;
+  if (!key || !atlas?.theme?.setModuleTheme) return;
+
+  try {
+    const selections = atlas.theme.getModuleThemes?.() || {};
+    const calendariaTheme = selections.calendaria?.theme;
+
+    // First-time/default selection follows the Chromatype accent.
+    // Explicit non-Chromatype choices (e.g. WTF: Rainbowlands) are preserved.
+    if (!calendariaTheme || calendariaTheme === "none") {
+      await atlas.theme.setModuleTheme("calendaria", key);
+      return;
+    }
+
+    for (const [moduleId, selection] of Object.entries(selections)) {
+      if (selection?.theme?.startsWith(CHROMATYPE_THEME_PREFIX) && selection.theme !== key) {
+        await atlas.theme.setModuleTheme(moduleId, key);
+      }
+      for (const [appKey, appTheme] of Object.entries(selection?.apps || {})) {
+        if (appTheme?.startsWith(CHROMATYPE_THEME_PREFIX) && appTheme !== key) {
+          await atlas.theme.setModuleTheme(moduleId, key, appKey);
+        }
+      }
+    }
+  } catch (error) {
+    console.error("calendaria-sdm | Failed to sync Chromatype theme:", error);
+  }
+}
+
+Hooks.once("ready", async () => {
+  await syncAtlasThemes();
+  await syncChromatypeTheme();
+});
+
+Hooks.on("updateSetting", (setting) => {
+  if (setting?.key === "sdm.chromatype") {
+    syncChromatypeTheme();
+  }
+});
 
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "applied", {

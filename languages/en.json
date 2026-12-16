@@ -1,6 +1,13 @@
 {
   "CALENDARIA.Calendar.rainbowlands.Name": "Rainbowlands (UVG)",
   "CALENDARIA.Calendar.rainbowlands.Description": "One of the Rainbowlands calendars for UVG (Ultraviolet Grasslands) and OGA (Our Golden Age)",
+  "CALENDARIA.Calendar.rainbowlands.WeekBadge": "W{week}",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.WeekDelta": "{n}w",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.DayDelta": "{n}d",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousWeek": "Previous week",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.NextWeek": "Next week",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousDay": "Previous day",
+  "CALENDARIA.Calendar.rainbowlands.QuickJump.NextDay": "Next day",
   "CALENDARIA.Calendar.rainbowlands.Weather.Name": "Rainbowlands",
   "CALENDARIA.Calendar.rainbowlands.Weather.Description": "The Rainbowlands climate",
   "CALENDARIA.Calendar.rainbowlands.Month.Newfirst": "Newfirst",
