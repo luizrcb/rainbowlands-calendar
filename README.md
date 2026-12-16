@@ -4,6 +4,44 @@
 
 This module adds the Rainbowlands calendar for WTF (When Time Fades), UVG (Ultraviolet Grasslands), and OGA (Our Golden Age) as an option in [Calendaria](https://foundryvtt.com/packages/calendaria).
 
+## Features
+
+- Adds the Rainbowlands calendar with 12 months, 7-day weeks, and four 13-week seasons.
+- Seasonal week numbering based on the Rainbowlands week cycle.
+- Week number badges in the HUD date bar, BigCal month view, and MiniCal month view.
+- Quick `±1 day` and `±1 week` controls in the HUD and MiniCal, with localized labels.
+- Dynamic daylight with solstices and equinoxes for sunrise/sunset and daylight curves.
+- Rainbowlands climate zone with monthly temperature ranges and weather preset temperature bands.
+- UVG monthly Unusual Weather and Catastrophe hazards as manually triggered custom weather presets or chat events.
+- 33 custom 3DS:ATLAS themes: one for every SDM Chromatype color plus Rainbowlands, UVG, OGA, and When Time Fades themes.
+- Optional automatic sync between the SDM Chromatype selection and the matching Calendaria theme.
+
+## Weather and UVG hazards
+
+To use automatic weather generation, enable **Auto Generate Weather** in Calendaria's weather settings. Grant **View Weather Forecast** permission to players/trusted users if they should see forecast icons.
+
+The module syncs UVG hazards from the books as custom Calendaria weather presets (or chat notices for terrain events). They are never selected by automatic weather generation; trigger them manually from the Weather Picker or through the module API after rolling a weekly travel/misfortune check.
+
+## Display formats and macros
+
+Calendaria's display format tokens `[namedWeek]` and `[namedWeekAbbr]` can be used in **Settings → Display Formats** for headers and tooltips if you want the week name embedded directly in a date string. The calendar's week-view header uses `[namedWeek] QQQQ`.
+
+The module exposes helpers on `game.modules.get("calendaria-sdm").api`:
+
+```js
+const api = game.modules.get("calendaria-sdm").api;
+await api.advanceDays(1);
+await api.advanceWeeks(1);
+await api.openTravelDialog();
+api.getCurrentWeek();
+api.getUvgMonthHazards();
+await api.triggerUvgHazard("icy-galestorm");
+```
+
+## Themes
+
+The module registers 29 `WTF Chromatype — ...` themes and 4 thematic themes (`WTF: Rainbowlands`, `WTF: UVG`, `WTF: OGA`, `WTF: When Time Fades`) with 3DS:ATLAS. Choose them under **Configure Themes → Calendaria → Custom**. If the Calendaria theme is left on Default, it follows the user's SDM Chromatype selection automatically; explicit theme choices are preserved.
+
 ## Disclaimer
 
 This module is an independent community project. It is **not affiliated with or endorsed by Calendaria or 3 Death Saves**. It simply adds the Rainbowlands calendar option to Calendaria using its API.

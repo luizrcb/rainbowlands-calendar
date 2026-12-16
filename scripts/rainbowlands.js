@@ -169,7 +169,7 @@ export const rainbowlandsCalendar = {
       1: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Winter1",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.WinterShort",
-        icon: "fa-snowflake",
+        icon: "fas fa-snowflake",
         color: "#87CEEB",
         seasonalType: "winter",
         climate: {
@@ -196,7 +196,7 @@ export const rainbowlandsCalendar = {
       2: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Winter2",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.WinterShort",
-        icon: "fa-snowflake",
+        icon: "fas fa-snowflake",
         color: "#87CEEB",
         seasonalType: "winter",
         climate: {
@@ -222,7 +222,7 @@ export const rainbowlandsCalendar = {
       3: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Spring3",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.SpringShort",
-        icon: "fa-seedling",
+        icon: "fas fa-seedling",
         color: "#90EE90",
         seasonalType: "spring",
         climate: {
@@ -249,7 +249,7 @@ export const rainbowlandsCalendar = {
       4: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Spring4",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.SpringShort",
-        icon: "fa-seedling",
+        icon: "fas fa-seedling",
         color: "#90EE90",
         seasonalType: "spring",
         climate: {
@@ -274,7 +274,7 @@ export const rainbowlandsCalendar = {
       5: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Spring5",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.SpringShort",
-        icon: "fa-seedling",
+        icon: "fas fa-seedling",
         color: "#90EE90",
         seasonalType: "spring",
         climate: {
@@ -301,7 +301,7 @@ export const rainbowlandsCalendar = {
       6: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Summer6",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.SummerShort",
-        icon: "fa-sun",
+        icon: "fas fa-sun",
         color: "#FFD700",
         seasonalType: "summer",
         climate: {
@@ -324,7 +324,7 @@ export const rainbowlandsCalendar = {
       7: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Summer7",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.SummerShort",
-        icon: "fa-sun",
+        icon: "fas fa-sun",
         color: "#FFD700",
         seasonalType: "summer",
         climate: {
@@ -349,7 +349,7 @@ export const rainbowlandsCalendar = {
       8: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Summer8",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.SummerShort",
-        icon: "fa-sun",
+        icon: "fas fa-sun",
         color: "#FFD700",
         seasonalType: "summer",
         climate: {
@@ -377,7 +377,7 @@ export const rainbowlandsCalendar = {
       9: {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Autumn9",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.AutumnShort",
-        icon: "fa-leaf",
+        icon: "fas fa-leaf",
         color: "#DEB887",
         seasonalType: "autumn",
         climate: {
@@ -400,7 +400,7 @@ export const rainbowlandsCalendar = {
       "10": {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Autumn10",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.AutumnShort",
-        icon: "fa-leaf",
+        icon: "fas fa-leaf",
         color: "#DEB887",
         seasonalType: "autumn",
         climate: {
@@ -429,7 +429,7 @@ export const rainbowlandsCalendar = {
       "11": {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Autumn11",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.AutumnShort",
-        icon: "fa-leaf",
+        icon: "fas fa-leaf",
         color: "#DEB887",
         seasonalType: "autumn",
         climate: {
@@ -457,7 +457,7 @@ export const rainbowlandsCalendar = {
       "12": {
         name: "CALENDARIA.Calendar.rainbowlands.Seasons.Winter12",
         abbreviation: "CALENDARIA.Calendar.rainbowlands.Seasons.WinterShort",
-        icon: "fa-snowflake",
+        icon: "fas fa-snowflake",
         color: "#87CEEB",
         seasonalType: "winter",
         climate: {
@@ -753,11 +753,13 @@ export const rainbowlandsCalendar = {
   },
   leapYearConfig: null,
   daylight: {
-    enabled: false,
+    enabled: true,
     shortestDay: 8,
     longestDay: 16,
     winterSolstice: 0,
     summerSolstice: 182,
+    springEquinox: 91,
+    autumnEquinox: 273,
   },
   currentDate: {
     year: 1,

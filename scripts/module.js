@@ -1,5 +1,6 @@
 import { buildAtlasThemes } from "./atlas-themes.js";
 import { rainbowlandsCalendar } from "./rainbowlands.js";
+import { buildUvgWeatherPresets, getAllUvgHazards, getUvgHazard, getUvgMonthHazards } from "./uvg-hazards.js";
 
 const MODULE_ID = "calendaria-sdm";
 const CALENDAR_ID = "rainbowlands";
@@ -146,7 +147,23 @@ function prioritizeIncrementOptions(select) {
 }
 
 /**
- * Create a quick day/week jump button for the HUD or MiniCal tray.
+ * Update an increment dropdown and advance time by a number of days.
+ * @param {HTMLSelectElement|null} select - Increment dropdown to update
+ * @param {"week"|"day"} incrementKey - Increment to select
+ * @param {number} days - Number of days to advance (negative reverses)
+ * @returns {Promise<number>}
+ */
+async function applyQuickJump(select, incrementKey, days) {
+  if (select) {
+    select.value = incrementKey;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  await globalThis.CALENDARIA?.api?.advanceTime?.({ day: days });
+  return days;
+}
+
+/**
+ * Create a quick day/week jump button for the MiniCal tray.
  * @param {string} label - Visible button text
  * @param {string} tooltipKey - Localization key for the tooltip
  * @param {number} days - Number of days to advance (negative reverses)
@@ -165,25 +182,100 @@ function createQuickJumpButton(label, tooltipKey, days, incrementKey, select) {
   button.addEventListener("click", async (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (select) {
-      select.value = incrementKey;
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    }
-    await globalThis.CALENDARIA?.api?.advanceTime?.({ day: days });
+    await applyQuickJump(select, incrementKey, days);
   });
   return button;
 }
 
 /**
- * Add quick +/- day and +/- week buttons around an existing control group.
- * @param {HTMLElement} container - Controls container
+ * Add quick day/week controls to the HUD time tray.
+ * @param {HTMLElement} element - HUD root element
  * @param {object} calendar - Active calendar
- * @param {string} middaySelector - Selector for the midday button
- * @param {string} sunsetSelector - Selector for the sunset button
  */
-function injectQuickJumpButtons(container, select, calendar, middaySelector, sunsetSelector) {
-  if (!container) return;
-  container.querySelectorAll(":scope > .calendaria-sdm-quick-jump").forEach((el) => el.remove());
+function decorateHudQuickJumps(element, _calendar) {
+  prioritizeIncrementOptions(element?.querySelector('.select[data-action="setIncrement"]'));
+}
+
+/**
+ * Register official Calendaria Widget API buttons for the HUD time tray.
+ * MiniCal has no tray widget insertion point, so its buttons stay injected.
+ * @param {object} api - Calendaria API
+ */
+function registerQuickJumpWidgets(api) {
+  if (!api?.registerWidget) return;
+  const canShow = () =>
+    !!getActiveRainbowlandsCalendar() &&
+    (globalThis.CALENDARIA?.permissions?.canChangeDateTime?.() ?? game.user.isGM);
+
+  const definitions = [
+    {
+      id: "quick-prev-week",
+      labelKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.WeekDelta",
+      n: "-1",
+      tooltipKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousWeek",
+      incrementKey: "week",
+      days: (calendar) => -(calendar.daysInWeek || calendar.weekdaysArray?.length || 7),
+    },
+    {
+      id: "quick-prev-day",
+      labelKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.DayDelta",
+      n: "-1",
+      tooltipKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.PreviousDay",
+      incrementKey: "day",
+      days: () => -1,
+    },
+    {
+      id: "quick-next-day",
+      labelKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.DayDelta",
+      n: "+1",
+      tooltipKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.NextDay",
+      incrementKey: "day",
+      days: () => 1,
+    },
+    {
+      id: "quick-next-week",
+      labelKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.WeekDelta",
+      n: "+1",
+      tooltipKey: "CALENDARIA.Calendar.rainbowlands.QuickJump.NextWeek",
+      incrementKey: "week",
+      days: (calendar) => calendar.daysInWeek || calendar.weekdaysArray?.length || 7,
+    },
+  ];
+
+  for (const definition of definitions) {
+    api.registerWidget(MODULE_ID, {
+      id: definition.id,
+      type: "button",
+      insertAt: "hud.tray",
+      label: () => game.i18n.format(definition.labelKey, { n: definition.n }),
+      tooltip: () => game.i18n.localize(definition.tooltipKey),
+      onClick: async () => {
+        const calendar = getActiveRainbowlandsCalendar();
+        if (!calendar) return;
+        const hud = foundry.applications.instances.get("calendaria-hud");
+        const select = hud?.element?.querySelector('.select[data-action="setIncrement"]');
+        await applyQuickJump(select, definition.incrementKey, definition.days(calendar));
+      },
+      onAttach: (el) => {
+        el.style.display = canShow() ? "" : "none";
+      },
+    });
+  }
+}
+
+/**
+ * Add quick day/week controls to the MiniCal time display.
+ * They live outside the hidden time-controls tray so they don't widen the window.
+ * @param {HTMLElement} element - MiniCal root element
+ * @param {object} calendar - Active calendar
+ */
+function decorateMiniCalQuickJumps(element, calendar) {
+  const select = element?.querySelector('.increment-select[data-action="increment"]');
+  prioritizeIncrementOptions(select);
+  element?.querySelectorAll(".minical-time-controls .controls-group > .calendaria-sdm-quick-jump").forEach((el) => el.remove());
+  element?.querySelectorAll(".calendaria-sdm-minical-jumps").forEach((el) => el.remove());
+  const display = element?.querySelector(".minical-time-display");
+  if (!display) return;
   const canChange = globalThis.CALENDARIA?.permissions?.canChangeDateTime?.() ?? game.user.isGM;
   if (!canChange) return;
 
@@ -195,47 +287,16 @@ function injectQuickJumpButtons(container, select, calendar, middaySelector, sun
   const nextDay = createQuickJumpButton(dayLabel("+1"), "CALENDARIA.Calendar.rainbowlands.QuickJump.NextDay", 1, "day", select);
   const nextWeek = createQuickJumpButton(weekLabel("+1"), "CALENDARIA.Calendar.rainbowlands.QuickJump.NextWeek", daysInWeek, "week", select);
 
-  const midday = container.querySelector(middaySelector);
-  if (midday) midday.after(prevWeek, prevDay);
-  else container.prepend(prevWeek, prevDay);
-
-  const sunset = container.querySelector(sunsetSelector);
-  if (sunset) sunset.before(nextDay, nextWeek);
-  else container.append(nextDay, nextWeek);
-}
-
-/**
- * Add quick day/week controls to the HUD time tray.
- * @param {HTMLElement} element - HUD root element
- * @param {object} calendar - Active calendar
- */
-function decorateHudQuickJumps(element, calendar) {
-  const select = element?.querySelector('.select[data-action="setIncrement"]');
-  prioritizeIncrementOptions(select);
-  injectQuickJumpButtons(
-    element?.querySelector(".tray"),
-    select,
-    calendar,
-    '.time-btn[data-action="toMidday"]',
-    '.time-btn[data-action="toSunset"]',
-  );
-}
-
-/**
- * Add quick day/week controls to the MiniCal time controls.
- * @param {HTMLElement} element - MiniCal root element
- * @param {object} calendar - Active calendar
- */
-function decorateMiniCalQuickJumps(element, calendar) {
-  const select = element?.querySelector('.increment-select[data-action="increment"]');
-  prioritizeIncrementOptions(select);
-  injectQuickJumpButtons(
-    element?.querySelector(".minical-time-controls .controls-group"),
-    select,
-    calendar,
-    '.time-btn[data-action="toMidday"]',
-    '.time-btn[data-action="toSunset"]',
-  );
+  const wrapper = document.createElement("div");
+  wrapper.className = "calendaria-sdm-minical-jumps";
+  const left = document.createElement("div");
+  left.className = "calendaria-sdm-jump-group";
+  const right = document.createElement("div");
+  right.className = "calendaria-sdm-jump-group";
+  left.append(prevWeek, prevDay);
+  right.append(nextDay, nextWeek);
+  wrapper.append(left, right);
+  display.append(wrapper);
 }
 
 /**
@@ -246,6 +307,27 @@ function getActiveRainbowlandsCalendar() {
   const calendar = globalThis.CALENDARIA?.managers?.CalendarManager?.getActiveCalendar?.();
   const id = calendar?.metadata?.id ?? calendar?.id;
   return id === CALENDAR_ID ? calendar : null;
+}
+
+/**
+ * Re-apply Rainbowlands decorations to all open Calendaria applications.
+ */
+function refreshCalendarDecorations() {
+  const calendar = getActiveRainbowlandsCalendar();
+  for (const id of ["calendaria-big-cal", "calendaria-mini-cal", "calendaria-hud"]) {
+    const element = foundry.applications.instances.get(id)?.element;
+    if (!element) continue;
+    element.querySelectorAll(".calendaria-sdm-week-badge").forEach((el) => el.remove());
+    if (!calendar) continue;
+    if (id === "calendaria-big-cal") decorateBigCalWeeks(element, calendar);
+    else if (id === "calendaria-mini-cal") {
+      decorateMiniCalWeeks(element, calendar);
+      decorateMiniCalQuickJumps(element, calendar);
+    } else {
+      decorateHudWeek(element, calendar);
+      decorateHudQuickJumps(element, calendar);
+    }
+  }
 }
 
 Hooks.on("calendaria.renderCalendar", ({ app, element, displayMode }) => {
@@ -272,6 +354,130 @@ Hooks.on("renderApplicationV2", (app, element) => {
   }
 });
 
+for (const hook of [
+  "calendaria.dayChange",
+  "calendaria.seasonChange",
+  "calendaria.calendarSwitched",
+  "calendaria.displayFormatsChanged",
+]) {
+  Hooks.on(hook, refreshCalendarDecorations);
+}
+
+
+
+/**
+ * Open a small travel/time-skip dialog using Calendaria's advanceTime API.
+ * @returns {Promise<number|null>} Days advanced, or null if cancelled.
+ */
+async function openTravelDialog() {
+  const api = globalThis.CALENDARIA?.api;
+  const canChange = globalThis.CALENDARIA?.permissions?.canChangeDateTime?.() ?? game.user.isGM;
+  if (!api?.advanceTime || !canChange) return null;
+
+  const result = await foundry.applications.api.DialogV2.prompt({
+    classes: ["calendaria"],
+    window: { title: game.i18n.localize("CALENDARIA.Calendar.rainbowlands.Travel.Title") },
+    content: `<form>
+      <div class="form-group">
+        <label>${game.i18n.localize("CALENDARIA.Calendar.rainbowlands.Travel.Amount")}</label>
+        <div class="form-fields"><input type="number" name="amount" value="1" step="1" autofocus></div>
+      </div>
+      <div class="form-group">
+        <label>${game.i18n.localize("CALENDARIA.Calendar.rainbowlands.Travel.Unit")}</label>
+        <div class="form-fields"><select name="unit">
+          <option value="day">${game.i18n.localize("CALENDARIA.Calendar.rainbowlands.Travel.Days")}</option>
+          <option value="week">${game.i18n.localize("CALENDARIA.Calendar.rainbowlands.Travel.Weeks")}</option>
+        </select></div>
+      </div>
+    </form>`,
+    ok: {
+      label: game.i18n.localize("CALENDARIA.Calendar.rainbowlands.Travel.Confirm"),
+      icon: "fas fa-person-walking",
+      callback: (_event, button) => ({
+        amount: Number(button.form.elements.amount.value) || 0,
+        unit: button.form.elements.unit.value,
+      }),
+    },
+    rejectClose: false,
+  });
+  if (!result || !Number.isFinite(result.amount) || result.amount === 0) return null;
+
+  const calendar = getActiveRainbowlandsCalendar();
+  const daysInWeek = calendar?.daysInWeek || calendar?.weekdaysArray?.length || 7;
+  const days = result.unit === "week" ? result.amount * daysInWeek : result.amount;
+  await api.advanceTime({ day: days });
+  return days;
+}
+
+/**
+ * Create the public module API exposed on game.modules.get(MODULE_ID).api.
+ * @returns {object}
+ */
+function createModuleApi() {
+  return {
+    calendarId: CALENDAR_ID,
+    getCalendar: getActiveRainbowlandsCalendar,
+    getCurrentWeek: (components = game.time.components) =>
+      getActiveRainbowlandsCalendar()?.getCurrentWeek?.(components) ?? null,
+    getCurrentWeekNumber: () =>
+      getActiveRainbowlandsCalendar()?.getCurrentWeek?.(game.time.components)?.weekNumber ?? null,
+    advanceDays: async (days, options = {}) => {
+      const amount = Number(days);
+      if (!Number.isFinite(amount) || amount === 0) return game.time.worldTime;
+      return (await globalThis.CALENDARIA?.api?.advanceTime?.({ day: amount }, options)) ?? game.time.worldTime;
+    },
+    advanceWeeks: async (weeks, options = {}) => {
+      const amount = Number(weeks);
+      if (!Number.isFinite(amount) || amount === 0) return game.time.worldTime;
+      const calendar = getActiveRainbowlandsCalendar();
+      const daysInWeek = calendar?.daysInWeek || calendar?.weekdaysArray?.length || 7;
+      return (await globalThis.CALENDARIA?.api?.advanceTime?.({ day: amount * daysInWeek }, options)) ?? game.time.worldTime;
+    },
+    getChromatypeThemeKey,
+    openTravelDialog,
+    getUvgMonthHazards,
+    getAllUvgHazards,
+    triggerUvgHazard,
+  };
+}
+
+
+/**
+ * Sync UVG atmospheric hazard presets into Calendaria's custom weather presets.
+ * These presets never auto-generate; they are intended to be triggered manually.
+ */
+async function syncUvgWeatherPresets() {
+  if (!game.user.isGM) return;
+  try {
+    const existing = game.settings.get(CALENDARIA_MODULE_ID, "customWeatherPresets") || [];
+    const ours = buildUvgWeatherPresets();
+    const ownIds = new Set(ours.map((p) => p.id));
+    const merged = existing.filter((p) => !ownIds.has(p.id));
+    merged.push(...ours);
+    if (foundry.utils.equals(existing, merged)) return;
+    await game.settings.set(CALENDARIA_MODULE_ID, "customWeatherPresets", merged);
+  } catch (error) {
+    console.error("calendaria-sdm | Failed to sync UVG weather presets:", error);
+  }
+}
+
+/**
+ * Trigger a UVG hazard by id: set its weather preset, or post a chat notice for terrain events.
+ * @param {string} id - Hazard id
+ * @param {object} [options] - Additional options passed to setWeather
+ * @returns {Promise<object|null>}
+ */
+async function triggerUvgHazard(id, options = {}) {
+  const hazard = getUvgHazard(id);
+  if (!hazard) return null;
+  if (hazard.kind === "weather") {
+    await globalThis.CALENDARIA?.api?.setWeather?.(hazard.preset, options);
+    return hazard;
+  }
+  const content = `<p><strong>${foundry.utils.escapeHTML(hazard.name)}</strong></p>`;
+  await ChatMessage.create({ content, speaker: { alias: hazard.name } });
+  return hazard;
+}
 
 const ATLAS_MODULE_ID = "3ds-atlas";
 const ATLAS_CUSTOM_THEMES_SETTING = "customThemes";
@@ -285,7 +491,11 @@ const CHROMATYPE_THEME_PREFIX = "custom_wtf_chromatype_";
 async function syncAtlasThemes() {
   if (!game.modules.get(ATLAS_MODULE_ID)?.active) return;
   try {
-    const existing = game.settings.get(ATLAS_MODULE_ID, ATLAS_CUSTOM_THEMES_SETTING) || {};
+    const atlas = globalThis.ATLAS;
+    const existing =
+      atlas?.theme?.getCustomThemes?.() ||
+      game.settings.get(ATLAS_MODULE_ID, ATLAS_CUSTOM_THEMES_SETTING) ||
+      {};
     const themes = buildAtlasThemes();
     const merged = { ...existing };
     let changed = false;
@@ -307,7 +517,6 @@ async function syncAtlasThemes() {
     await game.settings.set(ATLAS_MODULE_ID, ATLAS_CUSTOM_THEMES_SETTING, merged);
 
     // Re-apply registered module themes so newly synced/forced themes take effect immediately.
-    const atlas = globalThis.ATLAS;
     const registered = atlas?.getRegisteredModules?.();
     if (registered) {
       for (const id of registered.keys()) atlas?.theme?.applyModuleTheme?.(id);
@@ -376,6 +585,11 @@ Hooks.on("updateSetting", (setting) => {
   }
 });
 
+Hooks.once("ready", () => {
+  const module = game.modules.get(MODULE_ID);
+  if (module) module.api = createModuleApi();
+});
+
 Hooks.once("init", () => {
   game.settings.register(MODULE_ID, "applied", {
     scope: "world",
@@ -391,6 +605,7 @@ Hooks.once("calendaria.init", async () => {
   const api = globalThis.CALENDARIA?.api;
   if (!api) return;
   await api.addCalendar(CALENDAR_ID, rainbowlandsCalendar);
+  registerQuickJumpWidgets(api);
 });
 
 Hooks.on("calendaria.ready", async ({ api }) => {
@@ -399,6 +614,7 @@ Hooks.on("calendaria.ready", async ({ api }) => {
   }
 
   await syncCustomCalendarOption();
+  await syncUvgWeatherPresets();
 
   if (!game.user.isGM || game.settings.get(MODULE_ID, "applied")) return;
 

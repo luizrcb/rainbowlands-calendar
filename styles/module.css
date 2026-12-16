@@ -42,11 +42,13 @@
 }
 
 .calendaria-hud.compact .calendaria-sdm-week-badge.hud {
-  display: none;
+  display: inline-flex;
+  font-size: 0.65rem;
+  line-height: 1.2;
 }
 
 .calendaria-hud .tray .time-btn.calendaria-sdm-quick-jump,
-.mini-cal .minical-time-controls .controls-group .time-btn.calendaria-sdm-quick-jump {
+.mini-cal .calendaria-sdm-minical-jumps .time-btn.calendaria-sdm-quick-jump {
   box-sizing: border-box;
   width: auto !important;
   min-width: 1.625rem;
@@ -55,4 +57,61 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   white-space: nowrap;
+}
+
+/* Keep the MiniCal quick jumps out of the hidden controls row so they don't widen the grid. */
+.mini-cal .calendaria-sdm-minical-jumps {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0.5rem;
+  pointer-events: none;
+}
+
+.mini-cal .calendaria-sdm-minical-jumps .calendaria-sdm-jump-group {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.mini-cal .calendaria-sdm-minical-jumps .time-btn.calendaria-sdm-quick-jump {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 1.5rem;
+  border: 0.0625rem solid var(--atlas-border);
+  border-radius: 0.25rem;
+  color: var(--atlas-button-text);
+  line-height: 1;
+  cursor: pointer;
+  background: var(--atlas-button-bg);
+}
+
+.mini-cal .calendaria-sdm-minical-jumps .time-btn.calendaria-sdm-quick-jump:hover {
+  border-color: var(--atlas-primary);
+  background: var(--atlas-bg-hover);
+}
+
+.calendaria-hud .tray .calendaria-widget.widget-calendaria-sdm {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  min-width: 1.625rem;
+  padding: 0 0.3rem !important;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Keep the decrement quick jumps on the left side of the HUD tray. */
+.calendaria-hud .tray .calendaria-widget.widget-calendaria-sdm[data-widget-id="calendaria-sdm.quick-prev-week"],
+.calendaria-hud .tray .calendaria-widget.widget-calendaria-sdm[data-widget-id="calendaria-sdm.quick-prev-day"] {
+  order: -1;
 }
