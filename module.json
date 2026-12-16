@@ -1,7 +1,7 @@
 {
-  "id": "calendaria-sdm",
-  "title": "Calendaria: WTF",
-  "description": "The Rainbowlands calendar for UVG (Ultraviolet Grasslands) and OGA (Our Golden Age)",
+  "id": "rainbowlands-calendar",
+  "title": "Rainbowlands Calendar for Calendaria",
+  "description": "Adds the Rainbowlands calendar for WTF (When Time Fades), UVG (Ultraviolet Grasslands) and OGA (Our Golden Age) as an option in Calendaria. Not affiliated with Calendaria or 3 Death Saves.",
   "version": "#{VERSION}#",
   "library": "false",
   "compatibility": {
@@ -39,14 +39,14 @@
       "name": "English",
       "path": "languages/en.json"
     },
-     {
+    {
       "lang": "pt-BR",
       "name": "Português (Brasil)",
       "path": "languages/pt-BR.json"
     }
   ],
-  "url": "https://github.com/luizrcb/calendaria-sdm",
-  "bugs": "https://github.com/luizrcb/calendaria-sdm/issues",
+  "url": "https://github.com/luizrcb/rainbowlands-calendar",
+  "bugs": "https://github.com/luizrcb/rainbowlands-calendar/issues",
   "flags": {
     "allowBugReporter": true
   },
