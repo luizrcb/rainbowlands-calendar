@@ -11,6 +11,7 @@ This module adds the Rainbowlands calendar for WTF (When Time Fades), UVG (Ultra
 - Week number badges in the HUD date bar, BigCal month view, and MiniCal month view.
 - Quick `±1 day` and `±1 week` controls in the HUD and MiniCal, with localized labels.
 - Dynamic daylight with solstices and equinoxes for sunrise/sunset and daylight curves.
+- Date formats and day tooltips follow the client language automatically (English month-first, pt-BR day-first), and the Rainbowlands week is included in the tooltip, while keeping explicit Display Formats overrides intact.
 - Rainbowlands climate zone with monthly temperature ranges and weather preset temperature bands.
 - UVG monthly Unusual Weather and Catastrophe hazards as manually triggered custom weather presets or chat events.
 - 33 custom 3DS:ATLAS themes: one for every SDM Chromatype color plus Rainbowlands, UVG, OGA, and When Time Fades themes.

@@ -9,6 +9,157 @@ const CALENDAR_ID = "rainbowlands";
 const CALENDARIA_MODULE_ID = "calendaria";
 const CUSTOM_CALENDARS_SETTING = "customCalendars";
 
+/** Localization keys for the Rainbowlands calendar date formats. */
+const DATE_FORMAT_LOC_KEYS = {
+  short: "Short",
+  long: "Long",
+  full: "Full",
+  time: "Time",
+  time12: "Time12",
+  weekHeader: "WeekHeader",
+  yearHeader: "YearHeader",
+  yearLabel: "YearLabel",
+  crossCalendar: "CrossCalendar",
+};
+
+/**
+ * Resolve the Rainbowlands date formats for the current client language.
+ * Falls back to the calendar's authored English formats for missing keys.
+ * @returns {object}
+ */
+function getLocalizedRainbowlandsDateFormats() {
+  const base = rainbowlandsCalendar.dateFormats || {};
+  const formats = {};
+  for (const [key, fallback] of Object.entries(base)) {
+    const locName = DATE_FORMAT_LOC_KEYS[key];
+    const locKey = locName ? `CALENDARIA.Calendar.rainbowlands.DateFormats.${locName}` : null;
+    const translated = locKey ? game.i18n.localize(locKey) : fallback;
+    formats[key] = translated && translated !== locKey ? translated : fallback;
+  }
+  return formats;
+}
+
+/**
+ * Apply language-specific date formats to an in-memory Rainbowlands calendar instance.
+ * This is client-local and never written back to the world setting.
+ * @param {object} calendar - Calendaria calendar instance
+ * @returns {boolean} Whether the formats changed
+ */
+function applyLocalizedDateFormatsToCalendar(calendar) {
+  if (!calendar) return false;
+  const id = calendar.metadata?.id ?? calendar.id;
+  if (id !== CALENDAR_ID) return false;
+  const formats = getLocalizedRainbowlandsDateFormats();
+  if (foundry.utils.equals(calendar.dateFormats, formats)) return false;
+
+  try {
+    Object.defineProperty(calendar, "dateFormats", {
+      value: formats,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+  } catch (error) {
+    console.warn("calendaria-sdm | Failed to apply localized calendar date formats:", error);
+  }
+  if (!foundry.utils.equals(calendar.dateFormats, formats)) {
+    try {
+      if (typeof calendar.updateSource === "function") calendar.updateSource({ dateFormats: formats });
+    } catch (error) {
+      console.warn("calendaria-sdm | Failed to update localized calendar date formats:", error);
+    }
+  }
+  return true;
+}
+
+/**
+ * Apply localized date formats to the Rainbowlands calendar instance(s) and refresh UIs.
+ * @param {object} [options]
+ * @param {boolean} [options.rerender=true] - Re-render open Calendaria apps when changed
+ * @returns {boolean} Whether any instance changed
+ */
+function applyLocalizedDateFormats({ rerender = true } = {}) {
+  const manager = globalThis.CALENDARIA?.managers?.CalendarManager;
+  const calendars = new Set();
+  const active = manager?.getActiveCalendar?.();
+  if (active) calendars.add(active);
+  const registered = globalThis.CALENDARIA?.api?.getCalendar?.(CALENDAR_ID) ?? manager?.getCalendar?.(CALENDAR_ID);
+  if (registered) calendars.add(registered);
+
+  let changed = false;
+  for (const calendar of calendars) {
+    if (applyLocalizedDateFormatsToCalendar(calendar)) changed = true;
+  }
+  if (changed && rerender && game.ready) manager?.rerenderCalendarUIs?.();
+  return changed;
+}
+
+/**
+ * Replace the English ordinal date in a day cell's tooltip with the localized
+ * date format and append the Rainbowlands week name.
+ * @param {HTMLElement} cell - Day cell carrying data-year/month/day attributes
+ * @param {object} calendar - Active Rainbowlands calendar
+ */
+function localizeDayCellTooltip(cell, calendar) {
+  const original = cell?.getAttribute?.("data-tooltip-html");
+  if (!original || !calendar) return;
+  const year = Number(cell.dataset.year);
+  const month = Number(cell.dataset.month);
+  const dayOfMonth = Number(cell.dataset.day);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(dayOfMonth)) return;
+
+  let html = original;
+  const tooltipFormat = game.i18n.localize("CALENDARIA.Calendar.rainbowlands.DateFormats.Tooltip");
+  const api = globalThis.CALENDARIA?.api;
+  if (typeof api?.formatDate === "function" && tooltipFormat && !tooltipFormat.startsWith("CALENDARIA.")) {
+    const localDate = api.formatDate({ year, month: month + 1, day: dayOfMonth + 1 }, tooltipFormat);
+    if (localDate) {
+      const escaped = foundry.utils.escapeHTML?.(localDate) ?? localDate;
+      html = html.replace(
+        /<div class="date"><strong>[\s\S]*?<\/strong><\/div>/,
+        () => `<div class="date"><strong>${escaped}</strong></div>`,
+      );
+    }
+  }
+
+  const yearZero = calendar.years?.yearZero ?? 0;
+  const internalDate = { year: year - yearZero, month, dayOfMonth };
+  const week = calendar.getCurrentWeek?.(internalDate);
+  if (week?.weekName && !html.includes('<div class="week">')) {
+    const escapedWeek = foundry.utils.escapeHTML?.(week.weekName) ?? week.weekName;
+    html = html.replace(
+      /(<div class="date"><strong>[\s\S]*?<\/strong><\/div>)/,
+      (match) => `${match}<div class="week">${escapedWeek}</div>`,
+    );
+  }
+
+  const season = calendar.getCurrentSeason?.(internalDate);
+  if (season?.icon && html.includes('<div class="season">') && !html.includes('<div class="season"><i')) {
+    const icon = season.icon.startsWith("fa-") ? `fas ${season.icon}` : season.icon;
+    const color = season.color
+      ? ` style="color: ${foundry.utils.escapeHTML?.(season.color) ?? season.color}"`
+      : "";
+    html = html.replace(
+      /(<div class="season">)([\s\S]*?)(<\/div>)/,
+      (_match, open, label, close) => `${open}<i class="${icon}"${color}></i> ${label}${close}`,
+    );
+  }
+
+  if (html !== original) cell.setAttribute("data-tooltip-html", html);
+}
+
+/**
+ * Localize day tooltips in a BigCal or MiniCal grid.
+ * @param {HTMLElement} element - Application root element
+ * @param {object} calendar - Active Rainbowlands calendar
+ */
+function localizeDayTooltips(element, calendar) {
+  if (!element || !calendar) return;
+  element
+    .querySelectorAll('.calendar-day[data-year][data-month][data-day], .minical-day[data-year][data-month][data-day]')
+    .forEach((cell) => localizeDayCellTooltip(cell, calendar));
+}
+
 /**
  * Expose the module calendar in Calendaria's active-calendar dropdown by syncing
  * it into the custom calendars setting (the dropdown only lists bundled and
@@ -84,6 +235,7 @@ function decorateBigCalWeeks(element, calendar) {
     const firstCell = row.querySelector(".calendar-day[data-year][data-month][data-day]");
     addWeekBadge(firstCell, calendar, "bigcal");
   }
+  localizeDayTooltips(element, calendar);
 }
 
 /**
@@ -104,6 +256,7 @@ function decorateMiniCalWeeks(element, calendar) {
       .find((cell) => cell.matches("[data-year][data-month][data-day]"));
     addWeekBadge(firstCell, calendar, "minical");
   }
+  localizeDayTooltips(element, calendar);
 }
 
 
@@ -609,15 +762,33 @@ Hooks.once("calendaria.init", async () => {
 });
 
 Hooks.on("calendaria.ready", async ({ api }) => {
+  applyLocalizedDateFormats({ rerender: false });
   if (!api.getCalendar?.(CALENDAR_ID)) {
     await api.addCalendar(CALENDAR_ID, rainbowlandsCalendar);
   }
 
   await syncCustomCalendarOption();
+  applyLocalizedDateFormats({ rerender: false });
   await syncUvgWeatherPresets();
 
   if (!game.user.isGM || game.settings.get(MODULE_ID, "applied")) return;
 
   await api.switchCalendar(CALENDAR_ID);
+  applyLocalizedDateFormats({ rerender: true });
   await game.settings.set(MODULE_ID, "applied", true);
+});
+
+Hooks.on("calendaria.calendarSwitched", (id, calendar) => {
+  if (id === CALENDAR_ID) applyLocalizedDateFormatsToCalendar(calendar);
+});
+
+Hooks.on("calendaria.calendarUpdated", (id, calendar) => {
+  if (id !== CALENDAR_ID) return;
+  if (applyLocalizedDateFormatsToCalendar(calendar) && getActiveRainbowlandsCalendar()) {
+    globalThis.CALENDARIA?.managers?.CalendarManager?.rerenderCalendarUIs?.();
+  }
+});
+
+Hooks.on("i18nInit", () => {
+  if (game.ready) applyLocalizedDateFormats();
 });

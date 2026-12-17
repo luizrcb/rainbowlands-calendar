@@ -115,3 +115,13 @@
 .calendaria-hud .tray .calendaria-widget.widget-calendaria-sdm[data-widget-id="calendaria-sdm.quick-prev-day"] {
   order: -1;
 }
+
+/* Week line inside Calendaria day tooltips for Rainbowlands. */
+.calendaria .day-tooltip .week {
+  opacity: 0.75;
+  font-size: 0.8rem;
+}
+
+.calendaria .day-tooltip .season i {
+  margin-right: 0.25rem;
+}
